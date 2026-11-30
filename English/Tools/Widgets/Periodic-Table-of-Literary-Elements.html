@@ -598,8 +598,12 @@ const AXES = {
   effect:{color:"#28d2e8",label:"Shared effect / mode"}
 };
 const AXIS_LABELS={gradient:"Specificity / Scope Gradient",subtype:"Type / Subtype",mirror:"Inversion / Mirror",cross:"Cross-Family Link",effect:"Shared Effect / Mode"};
+const ELEMENT_SYMBOLS = { Retronym: "RNY" };
 
 const RELATIONS = [
+  {from:"Neologism",to:"Retronym",axis:"subtype"},
+  {from:"Retronym",to:"Archaism",axis:"effect"},
+  {from:"Retronym",to:"Juxtaposition",axis:"cross"},
   {from:"Mise en Abyme",to:"Frame Narrative",axis:"cross"},
   {from:"Mise en Abyme",to:"Self-Referentiality",axis:"subtype"},
   {from:"Metafiction",to:"Breaking the Fourth Wall",axis:"subtype"},
@@ -678,6 +682,7 @@ const RELATIONS = [
 ];
 
 const ETYMOLOGIES = {
+  "Retronym":"Modern English coinage combining retro- (backward, from Latin retrō) with -onym (name, from Greek ónyma).",
   "Animism":"From Latin anima, meaning breath, life or soul; the literary term is used here for representations of nonhuman agency and relational presence",
   "Objective Correlative":"Critical phrase associated with T. S. Eliot's 1919 essay Hamlet and His Problems: external objects, situations or events correlate with and evoke emotion",
   "Sympathetic Landscape":"English critical phrase for landscape made emotionally correspondent with human feeling, described by Jean Hagstrum as a visual accompaniment to emotion",
@@ -834,6 +839,7 @@ const ETYMOLOGIES = {
 
 /* etymological lineage chains for the etymology view */
 const LINEAGE = {
+  "Retronym":[["retrō","Latin","backward"],["ónyma","Greek","name"],["retronym","English","new name for an older form"]],
   "Metaphor":[["phérein","Greek","to carry, bear"],["phorá","Greek","a carrying, motion"],["metaphorá","Greek","carrying across (meta-)"],["metaphora","Latin","Cicero's Latin term"],["metaphor","English","implied comparison"]],
   "Anaphora":[["phérein","Greek","to carry, bear"],["phorá","Greek","a carrying, motion"],["anaphorá","Greek","carrying back (ana-)"],["anaphora","Latin","rhetorical repetition"],["anaphora","English","repetition at clause starts"]],
   "Hypotaxis":[["tassō","Greek","to arrange, order"],["táxis","Greek","arrangement, order"],["hypotáxis","Greek","under-arrangement"],["hypotaxis","Latin","Priscian's grammar"],["hypotaxis","English","subordinate clause structure"]],
@@ -885,7 +891,8 @@ const taxonomyRoot = {
         T("Connotation","Implied or associated meaning beyond literal definition","Adds layers of meaning and emotional resonance","Home (warmth, safety) vs. house (neutral)",["Denotation","Loaded Language"]),
         T("Denotation","Literal, dictionary definition of a word","Establishes precise, objective meaning","Rose: a prickly flowering plant; also romantic symbol",["Connotation","Abstract Diction"]),
         T("Archaism","Use of outdated or archaic words","Creates historical atmosphere or formal tone","Thou, thee, hath, forsooth in Shakespeare",["Neologism","Register Shift"]),
-        T("Neologism","Newly created or recently adopted words","Signals modernity or innovation","Selfie, cryptocurrency, binge-watch",["Archaism","Jargon"]),
+        T("Neologism","Newly created or recently adopted words","Signals modernity or innovation","Selfie, cryptocurrency, binge-watch",["Archaism","Jargon","Retronym"]),
+        T("Retronym","A new, more specific name for an existing thing, coined after a newer version makes its original name ambiguous.","Shows what a society has come to take for granted. In fiction, a retronym can imply technological or cultural change without explaining it, and a character’s use of it can suggest nostalgia or resistance.","Acoustic guitar after electric guitars, landline phone after mobile phones, and paper book after e-books. Fictional dialogue: “I still read paper books. I like knowing how many pages are left.” Calling them paper books suggests digital reading is the default for the speaker’s audience.",["Neologism","Archaism","Juxtaposition"]),
         T("Colloquialism","Informal, conversational language","Creates intimacy and realistic dialogue","Gonna, wanna, ain't in everyday speech",["Jargon","Register Shift"]),
         T("Jargon","Specialized terminology of a profession or group","Establishes expertise and insider perspective","Binary, algorithm in programming; tort, statute in law",["Colloquialism","Slang"]),
         T("Slang","Very informal, often group-specific language","Creates authenticity and generation/subculture specificity","Lit, flex, salty in contemporary usage",["Colloquialism","Jargon"]),
@@ -1392,6 +1399,7 @@ const ORIGIN={
   "Mystery Play":"Latin",
   "Nemesis":"Greek",
   "Neologism":"Greek",
+  "Retronym":"English",
   "Nominalization":"Latin",
   "Octave":"Latin",
   "Ode":"Greek",
@@ -1498,7 +1506,9 @@ const maxRows=Math.max(...columns.map(c=>elements.filter(e=>e.col===c.col).lengt
 
 // symbols (2-3 letters, unique)
 (function(){
-  const used=new Set();
+  const reserved=Object.values(ELEMENT_SYMBOLS).map(symbol=>symbol.toUpperCase());
+  const used=new Set(reserved);
+  if(used.size!==reserved.length) throw new Error("Duplicate explicit element symbol");
   const cap=s=>s? s[0].toUpperCase()+s.slice(1).toLowerCase():"";
   function gen(name){
     let base=name.replace(/\(.*?\)/g,'').replace(/&.*/,'').replace(/[^A-Za-z ]/g,'').trim();
@@ -1509,13 +1519,13 @@ const maxRows=Math.max(...columns.map(c=>elements.filter(e=>e.col===c.col).lengt
       words[1]?w0[0]+words[1][0]:'', w0.slice(0,3), w0[0]+w0.slice(2,4),
       w0[0]+(w0[4]||''), (words[1]?w0[0]+words[1].slice(0,2):''), w0.slice(0,4)
     ].filter(c=>c&&c.length>=2).map(cap);
-    for(const c of cands){ if(!used.has(c)){used.add(c);return c;} }
+    for(const c of cands){ if(!used.has(c.toUpperCase())){used.add(c.toUpperCase());return c;} }
     // fallback: letter + number
     let i=2; let s;
     do{ s=cap(w0.slice(0,1))+i; i++; }while(used.has(s));
     used.add(s); return s;
   }
-  elements.forEach(e=>{ e.sym=gen(e.name); });
+  elements.forEach(e=>{ e.sym=ELEMENT_SYMBOLS[e.name]||gen(e.name); });
 })();
 
 const findTech=n=>byName[String(n||'').trim().toLowerCase()];
