@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technique builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
+<style>
+/* One dark world, like a planetarium. Layout: controls left, live atom and sentence centre, reasons right. */
+:root{
+  color-scheme:dark;
+  --bg:#0a0e17; --panel:#121a28; --ink:#eef2f9; --muted:#93a0b6; --line:#26324a;
+  --op:#ff8a66; --unit:#6aa8ff; --pos:#b79bff;
+  --sound:#36d39a; --syntax:#f7b733; --add:#36d39a; --omit:#ff8f78; --accent:#6aa8ff;
+  --font-display:"Bricolage Grotesque","Trebuchet MS",sans-serif;
+  --font-body:"Atkinson Hyperlegible",Verdana,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:radial-gradient(1200px 700px at 50% 18%,#16223a 0%,var(--bg) 62%) var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.5;padding:22px 16px 44px;min-height:100%}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance}
+h1{font-size:1.7rem}
+h2{font-size:.76rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+h3{font-size:1.05rem}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.lede{color:var(--muted);max-width:66ch}
+.grid{display:grid;grid-template-columns:250px minmax(320px,1fr) 330px;gap:16px;align-items:start}
+@media (max-width:1040px){.grid{grid-template-columns:1fr}}
+.panel{background:color-mix(in srgb,var(--panel) 86%,transparent);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.stage{padding:8px 16px 18px;align-items:center;gap:10px;background:transparent;border-color:transparent}
+
+.slot{display:flex;flex-direction:column;gap:7px}
+.slot-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.slot-head h3{display:flex;align-items:center;gap:8px}
+.slot-head h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.slot-head span{font-size:.8rem;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-weight:700;color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s,color .2s}
+.chip:hover{border-color:var(--c)}
+.chip[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:#0a0e17;box-shadow:0 0 16px color-mix(in srgb,var(--c) 55%,transparent)}
+.chip:focus-visible,.tile:focus-visible,.link:focus-visible,canvas:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hint{font-size:.85rem;color:var(--muted)}
+.link{font:inherit;background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;padding:0}
+
+#atom{width:100%;max-width:560px;aspect-ratio:1;display:block;cursor:pointer;touch-action:manipulation}
+.status{text-align:center;font-family:var(--font-display);font-weight:700;font-size:1.15rem}
+.status small{display:block;font-family:var(--font-body);font-weight:400;font-size:.9rem;color:var(--muted)}
+
+.sentence-card{width:100%;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center}
+.sentence{font-size:clamp(1.35rem,2.6vw,1.9rem);line-height:1.4;font-family:var(--font-display);font-weight:500;min-height:2.8em;text-wrap:balance}
+.sentence .w{display:inline-block;animation:rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*45ms)}
+@keyframes rise{from{opacity:0;transform:translateY(.5em) scale(.96);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+.base{color:var(--muted);font-size:.9rem}
+.tok{display:inline-block;margin-left:.28em;position:relative;border-radius:4px;padding:0 2px;transition:background .25s,color .25s,text-shadow .25s,box-shadow .25s}
+.tok.punct{margin-left:0;padding:0}
+.tok:first-child{margin-left:0}
+.tok.hit{background:color-mix(in srgb,var(--glow) 20%,transparent);box-shadow:inset 0 -2px 0 var(--glow)}
+.tok.ins{color:var(--add);font-weight:700}
+.tok.gone{color:var(--omit);text-decoration:line-through;opacity:.45}
+.tok.read{color:#fff;text-shadow:0 0 16px rgba(255,255,255,.85)}
+.tok.hit.read,.tok.ins.read{background:color-mix(in srgb,var(--glow) 55%,transparent);box-shadow:inset 0 -2px 0 var(--glow),0 0 18px color-mix(in srgb,var(--glow) 70%,transparent)}
+.tok.ubox{box-shadow:inset 0 0 0 1.5px var(--unit);background:color-mix(in srgb,var(--unit) 14%,transparent)}
+.tok i.u{font-style:normal;color:var(--unit);border-bottom:2px dotted var(--unit)}
+.tok.pb::before,.tok.pa::after{content:"▾";position:absolute;top:-.95em;font-size:.6em;color:var(--pos);text-shadow:0 0 10px var(--pos);animation:bob 1.2s ease-in-out infinite}
+.tok.pb::before{left:-.1em}.tok.pa::after{right:-.1em}.tok.pa.gap::after{right:-.55em}
+@keyframes bob{50%{transform:translateY(3px)}}
+.sentence.op-repeat .tok:not(.punct){text-shadow:.18em .12em 0 color-mix(in srgb,var(--op) 35%,transparent)}
+.sentence.op-add{word-spacing:.2em}.sentence.op-add .tok:not(.punct):not(:first-child){margin-left:.6em}
+.sentence.op-add .tok:not(.punct):not(:first-child)::before{content:"+";position:absolute;left:-.55em;top:.1em;font-size:.6em;color:var(--op);animation:blink 1.4s infinite}
+.sentence.op-omit .tok:not(.punct){animation:blink 2.2s infinite;animation-delay:calc(var(--i)*-.37s)}
+@keyframes blink{50%{opacity:.35}}
+.rhythm{display:flex;align-items:center;justify-content:center;gap:0;height:16px;max-width:100%;overflow:hidden}
+.rhythm span{height:6px;border-radius:3px;background:var(--line);margin:0 1.5px;transition:background .15s,height .15s}
+.rhythm span.h{background:color-mix(in srgb,var(--glow) 60%,var(--line))}
+.rhythm span.p{background:transparent}
+.rhythm span.read{background:#fff;height:12px}
+.rhythm span.h.read{background:var(--glow);box-shadow:0 0 12px var(--glow)}
+mark{background:color-mix(in srgb,var(--glow) 22%,transparent);color:inherit;border-radius:4px;padding:0 3px;box-shadow:inset 0 -2px 0 var(--glow);animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:inset 0 -2px 0 var(--glow),0 0 14px color-mix(in srgb,var(--glow) 60%,transparent)}}
+ins{text-decoration:none;color:var(--add);font-weight:700;text-shadow:0 0 12px color-mix(in srgb,var(--add) 60%,transparent)}
+del{color:var(--omit);text-decoration-thickness:2px;opacity:.75}
+
+.tiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.tile{font:inherit;width:82px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 6px 7px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:1px;opacity:.38;transition:opacity .3s,transform .3s,box-shadow .3s,border-color .3s}
+.tile b{font-family:var(--font-display);font-size:1.25rem;line-height:1.1}
+.tile span{font-size:.7rem;line-height:1.2;overflow-wrap:anywhere}
+.tile.possible{opacity:1}
+.tile.match{opacity:1;border-color:var(--fam);transform:translateY(-4px);box-shadow:0 0 22px color-mix(in srgb,var(--fam) 55%,transparent),inset 0 -4px 0 var(--fam)}
+.tile.ghost{border-style:dashed;cursor:default;opacity:.7;animation:rise .4s both}
+.tile.ghost b{color:var(--muted)}
+
+.why{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.why li{display:grid;grid-template-columns:86px 1fr;gap:10px;font-size:.95rem;animation:rise .4s both}
+.why b{color:var(--c)}
+.sum{border-left:3px solid var(--glow);padding-left:12px;animation:rise .5s both}
+.near{display:flex;flex-direction:column;gap:8px}
+.near-row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:.95rem}
+.swap{font-size:.78rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+.tok.br{display:block;height:0;margin:0;padding:0}
+.tok.cl0{background:color-mix(in srgb,var(--unit) 14%,transparent)}
+.tok.cl1{background:color-mix(in srgb,var(--unit) 30%,transparent)}
+.tok.udash{outline:1.5px dashed var(--unit);outline-offset:1px}
+.sentence{min-height:3.2em}
+.sentence.op-reorder .tok:not(.punct){animation:shuffle 1.6s ease-in-out infinite;animation-delay:calc(var(--i)*-.4s)}
+@keyframes shuffle{25%{transform:translateX(.18em)}75%{transform:translateX(-.18em)}}
+.sentence.op-swap .tok:not(.punct){animation:swapb 2.4s ease-in-out infinite;animation-delay:calc(var(--i)*-.6s)}
+@keyframes swapb{50%{filter:blur(3px);opacity:.5}}
+.tiles{justify-content:flex-start}
+.tile{width:92px;hyphens:auto}
+.tile span{overflow-wrap:normal}
+.tile b{font-size:1.1rem}
+.tile span{font-size:.66rem}
+#atom{max-width:600px}
+details.panel summary{cursor:pointer}
+details.panel[open] summary{margin-bottom:12px}
+.grid{grid-template-columns:270px minmax(320px,1fr) 330px}
+@media (max-width:1040px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="hint"><a class="link" href="Periodic-Table-of-Literary-Elements.html">Back to the periodic table</a></p>
+    <h1>Technique builder</h1>
+    <p class="lede">Add one component at a time. Each one acts on the sentence, and when the recipe is complete the technique forms. Move one electron to reach its neighbours.</p>
+  </header>
+  <div class="grid">
+    <section class="panel" aria-label="Components">
+      <h2>Add components</h2>
+      <div id="slots"></div>
+      <p class="hint">You can also click any electron in the atom. A small tile beside an electron shows the technique you would get by moving there.</p>
+      <p class="hint"><button class="link" id="reset" type="button">Clear all components</button></p>
+    </section>
+    <section class="panel stage" aria-label="Technique">
+      <canvas id="atom" tabindex="0" role="img" aria-label="Animated atom. Three shells hold the operation, unit and position electrons."></canvas>
+      <p class="status" id="status" aria-live="polite"></p>
+      <div class="sentence-card">
+        <p class="sentence" id="out"></p>
+        <div class="rhythm" id="rhythm" aria-hidden="true"></div>
+        <p class="hint">Rhythm: one bar per word, gaps for pauses. Illustrative, not measured.</p>
+        <p class="base">Plain version: <span id="base"></span></p>
+        <p class="hint" id="note"></p>
+      </div>
+    </section>
+    <section class="panel" aria-label="Result">
+      <h2>Why it works</h2>
+      <ul class="why" id="why"></ul>
+      <p class="sum" id="sum"></p>
+      <p class="hint" id="also"></p>
+      <h2>One component away</h2>
+      <div class="near" id="near"></div>
+    </section>
+  </div>
+  <section class="panel">
+    <h2 id="tilesHead">Techniques you can build</h2>
+    <div class="tiles" id="tiles"></div>
+    <p class="hint">Bright tiles are still possible with the components chosen. Click any tile to load its recipe.</p>
+  </section>
+  <details class="panel">
+    <summary><h2 style="display:inline">All recipes</h2></summary>
+    <div class="scroll"><table>
+      <thead><tr><th>Technique</th><th>Operation</th><th>Unit</th><th>Position or link</th><th>Family</th></tr></thead>
+      <tbody id="recipes"></tbody>
+    </table></div>
+  </details>
+</div>
+<script>
+const META = {"alliteration":{"sym":"Al","name":"Alliteration","fam":"Sound & Verse"},"assonance":{"sym":"As","name":"Assonance","fam":"Sound & Verse"},"consonance":{"sym":"Cs","name":"Consonance","fam":"Sound & Verse"},"spoonerism":{"sym":"Spo","name":"Spoonerism","fam":"Word Choice"},"end-rhyme":{"sym":"Ed","name":"End Rhyme","fam":"Sound & Verse"},"internal-rhyme":{"sym":"In","name":"Internal Rhyme","fam":"Sound & Verse"},"anaphora":{"sym":"Ap","name":"Anaphora","fam":"Sentence & Syntax"},"epistrophe":{"sym":"Ei","name":"Epistrophe","fam":"Sentence & Syntax"},"symploce":{"sym":"Sym","name":"Symploce","fam":"Sentence & Syntax"},"epizeuxis":{"sym":"Ez","name":"Epizeuxis","fam":"Sentence & Syntax"},"anadiplosis":{"sym":"Ad","name":"Anadiplosis","fam":"Sentence & Syntax"},"refrain":{"sym":"Rf","name":"Refrain","fam":"Sound & Verse"},"parallelism":{"sym":"Pr","name":"Parallelism","fam":"Sentence & Syntax"},"chiasmus":{"sym":"Ch","name":"Chiasmus","fam":"Sentence & Syntax"},"antimetabole":{"sym":"Ai","name":"Antimetabole","fam":"Sentence & Syntax"},"anastrophe":{"sym":"Aas","name":"Anastrophe","fam":"Sentence & Syntax"},"periodic-sentence":{"sym":"Ps","name":"Periodic Sentence","fam":"Sentence & Syntax"},"asyndeton":{"sym":"Asy","name":"Asyndeton","fam":"Sentence & Syntax"},"polysyndeton":{"sym":"Ply","name":"Polysyndeton","fam":"Sentence & Syntax"},"parataxis":{"sym":"Pra","name":"Parataxis","fam":"Sentence & Syntax"},"hypotaxis":{"sym":"Hyp","name":"Hypotaxis","fam":"Sentence & Syntax"},"ellipsis-grammatical":{"sym":"Eli","name":"Ellipsis (Grammatical)","fam":"Sentence & Syntax"},"pleonasm":{"sym":"Ple","name":"Pleonasm","fam":"Sentence & Syntax"},"tautology":{"sym":"Tu","name":"Tautology","fam":"Sentence & Syntax"},"accumulation":{"sym":"Acc","name":"Accumulation","fam":"Sentence & Syntax"},"parenthesis":{"sym":"Pre","name":"Parenthesis","fam":"Sentence & Syntax"},"apposition":{"sym":"App","name":"Apposition","fam":"Sentence & Syntax"},"metaphor":{"sym":"Met","name":"Metaphor","fam":"Imagery & Figurative Meaning"},"simile":{"sym":"Sim","name":"Simile","fam":"Imagery & Figurative Meaning"},"metonymy":{"sym":"Mo","name":"Metonymy","fam":"Imagery & Figurative Meaning"},"synecdoche":{"sym":"Syn","name":"Synecdoche","fam":"Imagery & Figurative Meaning"},"hyperbole":{"sym":"Hp","name":"Hyperbole","fam":"Imagery & Figurative Meaning"},"understatement":{"sym":"Un","name":"Understatement","fam":"Imagery & Figurative Meaning"},"verbal-irony":{"sym":"Vr","name":"Verbal Irony","fam":"Imagery & Figurative Meaning"},"antithesis":{"sym":"Ati","name":"Antithesis","fam":"Sentence & Syntax"},"personification":{"sym":"Pe","name":"Personification","fam":"Imagery & Figurative Meaning"},"auxesis":{"sym":"Ax","name":"Auxesis","fam":"Sentence & Syntax"},"anticlimax":{"sym":"Anti","name":"Anticlimax","fam":"Imagery & Figurative Meaning"}};
+const RAW = [["alliteration",["repeat","sound","start"],"We were tired, hungry and cold.","{W}e {w}ere {w}eary, {w}orn and {w}et.","A sound cannot be repeated without changing the words, so the adjectives were swapped for near synonyms.","The repeated w links the three states into one drawn-out sound, so the tiredness is heard as well as stated.",[["Sibilance","one sound only: s"],["Plosive Sounds","hard stops such as p, b and t"]]],["assonance",["repeat","sound","inside"],"We were tired, hungry and cold.","W{e} were b{ea}ten, w{ea}k and bl{ea}k.","Vowel sounds sit inside words, so the adjectives were swapped to share one.","The long e runs through the line and stretches it out, so the weariness lingers.",[]],["consonance",["repeat","sound","end"],"We were tired, hungry and cold.","We were bea{t}, fain{t} and we{t}.","The adjectives were swapped so each can stop on the same consonant.","Each adjective stops on the same hard t, so the line feels clipped and spent.",[]],["spoonerism",["reorder","sound","start"],"We were tired, hungry and cold.","We were {h}ired, {t}ungry and cold.","The opening sounds of two neighbouring words change places.","The slip makes nonsense that sits close to sense, so the reader hears the mistake and laughs.",[["Malapropism","a whole wrong word, not swapped sounds"]]],["end-rhyme",["repeat","syll","end"],"The night was cold, the road was long, / we walked until the morning came.","The night was cold, the road was [long], / we walked and sang a marching [song].","Rhyme needs lines, so this one uses two lines of verse.","The second line ends on the sound of the first, so the pair clicks shut and is easy to remember.",[["Slant Rhyme","the sounds nearly match"],["Eye Rhyme","the match is in spelling only"]]],["internal-rhyme",["repeat","syll","inside"],"The night was cold, the road was long, / we walked until the morning came.","The night was [cold], the road was [old], / we walked until the morning came.","","The chime arrives before the line is over, so the line quickens and folds in on itself.",[]],["anaphora",["repeat","word","start"],"We were tired, hungry and cold.","[We] [were] tired. [We] [were] hungry. [We] [were] cold.","The list becomes three clauses so there are openings to repeat at.","Each clause restarts from the same words, so the reader expects the pattern and feels each hardship arrive separately.",[["Incremental Repetition","a line returns with small changes"]]],["epistrophe",["repeat","word","end"],"We were tired, hungry and cold.","Tired, [we] [walked] [on]. Hungry, [we] [walked] [on]. Cold, [we] [walked] [on].","An ending had to be added for the clauses to return to.","Each clause lands on the same words, so the endurance outlasts every hardship named before it.",[]],["symploce",["repeat","word","both"],"We were tired, hungry and cold.","[We] were tired and [walked] [on]. [We] were hungry and [walked] [on]. [We] were cold and [walked] [on].","","The same opening and the same ending fence in each hardship, so the one word that changes stands out.",[["Epanalepsis","start and end of the same clause"]]],["epizeuxis",["repeat","word","side"],"We were tired, hungry and cold.","We were [tired], [tired], [tired].","","With no gap between the repeats there is no relief, so the word reads as a cry.",[["Diacope","a few words sit between the repeats"]]],["anadiplosis",["repeat","word","across"],"We were tired, hungry and cold.","We were tired, hungry and [cold]. [Cold] was all we knew.","","The last word of one sentence starts the next, so the thought is handed on like a link in a chain.",[["Gradatio","the chain runs on over several steps"]]],["refrain",["repeat","clause","end"],"The night was cold, the road was long, / we walked until the morning came. / The wind was sharp, the hills were steep, / we rested when the morning came.","The night was cold, the road was long, / [we] [walked] [until] [the] [morning] [came]. / The wind was sharp, the hills were steep, / [we] [walked] [until] [the] [morning] [came].","A refrain needs stanzas, so this one uses four lines.","A whole line returns at the close of each stanza, so the poem keeps circling back to one fixed point.",[]],["parallelism",["repeat","clause","across"],"We walked by day and at night there was rest.","We walked by day and [we] [rested] [by] [night].","","The second clause copies the shape of the first, so the two halves feel equal and are easy to compare.",[["Isocolon","the parts also match in length"],["Tricolon","exactly three parts"]]],["chiasmus",["reorder","clause","across"],"We walked by day and we rested by night.","We walked by day; [by] [night] [we] [rested].","","The second clause runs the pattern backwards, so the sentence closes like a mirror.",[]],["antimetabole",["reorder","word","across"],"We eat to live.","We [eat] to [live]; we do not [live] to [eat].","","The same two words return in reverse order, so the reversal itself makes the argument.",[]],["anastrophe",["reorder","word","side"],"We were tired, hungry and cold.","[Tired] [we] [were], hungry and cold.","","The word that should come last comes first, so it takes the stress and the sentence sounds older and more formal.",[["Hyperbaton","words that belong together are pulled apart"]]],["periodic-sentence",["reorder","clause","end"],"We stopped when the snow fell and the light went.","When the snow fell and the light went, [we] [stopped].","","The main clause is held to the end, so the reader waits through the conditions for the point.",[["Loose Sentence","main clause first, which is the usual order"]]],["asyndeton",["omit","conn","between"],"We were tired, hungry and cold.","We were tired, hungry, ~and~ cold.","","Without the closing \"and\" the list has no signal that it is finished, so it feels clipped and as if more could follow.",[]],["polysyndeton",["add","conn","between"],"We were tired, hungry and cold.","We were tired +and+ hungry +and+ cold.","","Every item gets its own connective, so the list slows down and the hardships pile up one on top of another.",[],"repeat"],["parataxis",["omit","conn","across"],"The snow fell and we stopped.","The snow fell. ~and~ We stopped.","","With no connective the reader has to supply the link, so the events feel blunt and equal.",[]],["hypotaxis",["add","conn","across"],"The snow fell and we stopped.","We stopped +because+ the snow fell.","The clauses change order so the connective can sit at the join.","The connective ranks one clause under the other, so the reader is told exactly how the events relate.",[]],["ellipsis-grammatical",["omit","word","inside"],"Some of us went left and others went right.","Some of us went left; others, ~went~ right.","","The reader supplies the missing verb from the first clause, so the second half moves faster.",[["Zeugma","one word governs two others in different senses"]]],["pleonasm",["add","word","side"],"We found a little hut.","We found a +tiny+ little hut.","","The extra word adds no new information, so its only job is emphasis.",[["Epithet","a describing word that does add something"]]],["tautology",["repeat","meaning","like"],"We were tired, hungry and cold.","We were tired +and+ +weary+, hungry and cold.","","The same idea is said twice in different words, so it is stressed without anything new being added.",[]],["accumulation",["add","word","end"],"We were tired, hungry and cold.","We were tired, hungry, cold, +wet+, +lost+ and +afraid+.","","The list keeps growing after it could have stopped, so the hardships seem to have no end.",[["Cataloguing","a long list that reads like an inventory"]]],["parenthesis",["add","clause","inside"],"We stopped when the snow fell.","We stopped, +as+ +we+ +always+ +did+, when the snow fell.","","An aside interrupts the sentence, so the reader hears a second and more private voice.",[]],["apposition",["add","clause","side"],"The captain stopped when the snow fell.","The captain, +an+ +old+ +whaler+, stopped when the snow fell.","Clause here means any group of words. In apposition it is a noun phrase.","A second naming sits beside the first, so the reader learns a fact about the captain without a new sentence.",[]],["metaphor",["swap","meaning","like"],"The sailors fought bravely and the king was pleased.","The sailors [were] [lions] and the king was pleased.","","The sailors are named as lions, so the courage and danger of the animal pass to them.",[["Kenning","a two-word compound stands in"],["Extended Metaphor","kept going over many lines"]]],["simile",["add","meaning","like"],"The sailors fought bravely and the king was pleased.","The sailors fought +like+ +lions+ and the king was pleased.","","The comparison is stated openly with \"like\", so the reader keeps both pictures in view.",[["Analogy","a comparison used to explain"]]],["metonymy",["swap","meaning","assoc"],"The sailors fought bravely and the king was pleased.","The sailors fought bravely and the [crown] was pleased.","","The crown belongs to the king, so naming it brings the office and its power into view.",[["Antonomasia","a title in place of a name"]]],["synecdoche",["swap","meaning","part"],"The sailors fought bravely and the king was pleased.","All [hands] fought bravely and the king was pleased.","","The sailors are reduced to their hands, so they are seen as labour and as many working as one.",[["Merism","two extremes name the whole"]]],["hyperbole",["swap","meaning","big"],"The sailors fought bravely and the king was pleased.","The sailors fought [for] [a] [thousand] [years] and the king was pleased.","","The length is pushed past what could be true, so the reader takes it as feeling, not fact.",[["Adynaton","pushed to the impossible"]]],["understatement",["swap","meaning","small"],"The sailors fought bravely and the king was pleased.","The sailors [did] [their] [bit] and the king was pleased.","","A hard fight is called \"their bit\", so the reader notices the gap and supplies the true size.",[["Litotes","denies the opposite, as in \"not bad\""],["Meiosis","belittles on purpose"],["Euphemism","softens to avoid offence"]]],["verbal-irony",["swap","meaning","opp"],"The sailors fought bravely and the king was pleased.","The sailors [fled] and the king was, of course, [pleased].","Irony needs a fact to contradict, so the sailors now flee.","The word says the opposite of what the facts allow, so the reader hears the real meaning underneath.",[["Sarcasm","irony meant to wound"]]],["antithesis",["add","meaning","opp"],"The sailors fought bravely and the king was pleased.","The sailors fought bravely and the king +hid+ +meekly+.","","Opposites are set side by side, so each makes the other look sharper.",[["Oxymoron","the opposites sit inside one phrase"],["Juxtaposition","any two things placed together"]]],["personification",["add","meaning","human"],"The sailors fought bravely and the king was pleased.","The sailors fought bravely and the [sea] was pleased.","The king is replaced so that something not human can feel.","The sea is given a human feeling, so the setting seems to take sides.",[["Pathetic Fallacy","nature mirrors a character's mood"],["Zoomorphism","animal qualities, not human ones"]]],["auxesis",["reorder","meaning","big"],"We were tired, hungry and cold.","We were [cold], [exhausted] and [dying].","The three states are reworded so they can climb in seriousness.","Each item outweighs the one before, so the list builds to its worst point.",[["Gradatio","each step repeats the last word of the step before"]]],["anticlimax",["reorder","meaning","small"],"We were tired, hungry and cold.","We were cold, exhausted and [slightly] [annoyed].","","The list climbs and then drops, so the last item deflates what came before.",[["Bathos","a drop the writer did not intend"]]]];
+const OPS = [
+  { id:'repeat',  label:'Repeat',  lit:'something will come back', why:'The reader meets the same thing again, so it is noticed and remembered.' },
+  { id:'add',     label:'Add',     lit:'something extra will go in', why:'Extra material slows the line and gives what is there more weight.' },
+  { id:'omit',    label:'Omit',    lit:'something will be taken out', why:'Something expected is missing, so the reader speeds up and fills the gap.' },
+  { id:'reorder', label:'Reorder', lit:'something will change places', why:'The expected order is broken, so the reader has to hold a piece and wait for its place.' },
+  { id:'swap',    label:'Swap',    lit:'something will be replaced', why:'One thing stands in for another, so the reader has to work out the link between them.' } ];
+const UNITS = [
+  { id:'sound',   label:'Sound',      lit:'the opening sound of each word is lit', why:'It works in the ear, below meaning, and binds the words that share it.' },
+  { id:'syll',    label:'Syllable',   lit:'the last syllable of each word is lit', why:'It works on the beat and chime of the line, so it is felt as music.' },
+  { id:'word',    label:'Word',       lit:'each word is lit', why:'It works on meaning. The word that is touched becomes the point.' },
+  { id:'conn',    label:'Connective', lit:'the connectives and commas are lit', why:'It changes how the parts are joined, and so how fast they follow each other.' },
+  { id:'clause',  label:'Clause',     lit:'each clause is tinted', why:'It works on the shape of the sentence, which the reader senses before the meaning.' },
+  { id:'meaning', label:'Meaning',    lit:'the words that carry the ideas are lit', why:'It works on the idea itself, so the reader must reason from what is said to what is meant.' } ];
+const POS = [
+  { id:'start',   label:'Start',         lit:'arrows mark each opening', why:'Attention is highest at an opening, so the pattern sets up an expectation.' },
+  { id:'end',     label:'End',           lit:'arrows mark each ending', why:'Stress falls on an ending, so the pattern lands like a refrain.' },
+  { id:'both',    label:'Both ends',     lit:'arrows mark each opening and ending', why:'Opening and ending together fence the idea in on both sides.' },
+  { id:'side',    label:'Side by side',  lit:'arrows mark where neighbours touch', why:'With nothing in between, the effect is immediate and hard to miss.' },
+  { id:'across',  label:'Across the join', lit:'arrows mark the join between parts', why:'The join between two parts becomes a hinge that the reader swings on.' },
+  { id:'inside',  label:'Inside',        lit:'arrows mark the middle of each part', why:'Tucked into the middle, it interrupts or colours what surrounds it.' },
+  { id:'between', label:'Between items', lit:'arrows mark the gaps in the list', why:'The joins of a list control its pace.' } ];
+const LINKS = [
+  { id:'like',  label:'Likeness',       lit:'the new idea will resemble the old one', why:'The two things share a quality, so one lends its qualities to the other.' },
+  { id:'assoc', label:'Association',    lit:'the new idea will be something that goes with the old one', why:'The two things belong together in the world, so naming one calls up the other.' },
+  { id:'part',  label:'Part for whole', lit:'a part will stand for the whole', why:'A part names the whole, so the reader sees the thing through that one detail.' },
+  { id:'opp',   label:'Opposite',       lit:'an opposite will be brought in', why:'The two things are opposites, so each sharpens the other.' },
+  { id:'big',   label:'Bigger',         lit:'the scale will go up', why:'The scale is pushed up, past what the facts allow.' },
+  { id:'small', label:'Smaller',        lit:'the scale will go down', why:'The scale is pulled down, below what the facts deserve.' },
+  { id:'human', label:'Human',          lit:'something will be treated as a person', why:'The link is to a person, so a thing or idea gains will and feeling.' } ];
+const ALL = [...OPS,...UNITS,...POS,...LINKS];
+const opt = id => ALL.find(o=>o.id===id);
+const FAMRGB = { 'Sound & Verse':[54,211,154], 'Sentence & Syntax':[247,183,51], 'Imagery & Figurative Meaning':[169,139,255], 'Word Choice':[255,125,90] };
+const keys = ['op','unit','pos'];
+const TECH = RAW.map(([id,r,base,out,note,sum,ghosts,also])=>({ id, ...META[id], col:`rgb(${FAMRGB[META[id].fam].join(',')})`, r:{op:r[0],unit:r[1],pos:r[2]}, base, out, note, sum, ghosts:ghosts||[], also }));
+
+let state = { op:null, unit:null, pos:null }, lastBase = TECH[0].base, lastMatch = null;
+const $ = id => document.getElementById(id);
+const slotOpts = k => k==='op' ? OPS : k==='unit' ? UNITS : (state.unit==='meaning' ? LINKS : POS);
+const slotName = k => k==='op' ? 'Operation' : k==='unit' ? 'Unit' : (state.unit==='meaning' ? 'Link' : 'Position');
+const slotAsk  = k => k==='op' ? 'What is done?' : k==='unit' ? 'What is it done to?' : (state.unit==='meaning' ? 'How are the two linked?' : 'Where?');
+const filled = () => keys.filter(k=>state[k]);
+const fits = t => keys.every(k=>!state[k] || t.r[k]===state[k]);
+const exact = () => filled().length===3 ? TECH.find(fits) : null;
+const distance = (a,b) => keys.filter(k=>a[k]!==b[k]).length;
+function setSlot(k,id){
+  const was = state.unit==='meaning';
+  state[k] = state[k]===id ? null : id;
+  if(k==='unit' && was !== (state.unit==='meaning')) state.pos = null;
+  render();
+}
+function load(t){ state = {...t.r}; render(); }
+
+/* ---------- sentences as tokens, so words can travel between versions ---------- */
+function toks(str){
+  const out=[], count={}, n=k=>count[k]=(count[k]||0)+1;
+  for(const raw of str.split(/\s+/)){
+    if(raw==='/'){ out.push({k:'br'+n('br'),html:'',cls:'br',plain:''}); continue; }
+    const m = raw.match(/^(.*?)([,.;:!?]*)$/); let w=m[1], cls='';
+    if(/^\[.*\]$/.test(w)){cls='hit';w=w.slice(1,-1);} else if(/^\+.*\+$/.test(w)){cls='ins';w=w.slice(1,-1);} else if(/^~.*~$/.test(w)){cls='gone';w=w.slice(1,-1);}
+    const plain=w.replace(/[{}]/g,''), html=w.replace(/\{([^}]+)\}/g,'<mark>$1</mark>'); if(html!==w && !cls) cls='snd';
+    out.push({k:plain.toLowerCase()+'#'+n(plain.toLowerCase()),html,cls,plain});
+    for(const ch of m[2]) out.push({k:'p'+ch+n('p'+ch),html:ch,cls:'punct',plain:ch});
+  }
+  return out;
+}
+const plainText = s => s.replace(/[\[\]{}+~]/g,'');
+const CONN = new Set(['and','or','but','because','when','so','although','if']);
+const STOP = new Set(['we','were','the','a','an','was','to','of','it','and','by','at','there','us','some','others','when','until','in','our','all','as','do','not']);
+/* Before a recipe is complete, each component still shows what it points at. */
+function hinted(tokens){
+  const t = tokens.map(x=>({...x})), isW = x=>!/punct|br/.test(x.cls), add=(x,c)=>{x.cls+=' '+c;};
+  const parts=[[]]; t.forEach(x=>{ const cur=parts[parts.length-1]; if(!isW(x)){ if(cur.length) parts.push([]); return; }
+    if(CONN.has(x.plain.toLowerCase()) && cur.length>1) parts.push([x]); else cur.push(x); });
+  const P = parts.filter(p=>p.length), words = t.filter(isW), fine = state.unit==='sound' || state.unit==='syll';
+  if(state.unit==='sound') words.forEach(x=>x.html='<i class="u">'+x.plain[0]+'</i>'+x.plain.slice(1));
+  if(state.unit==='syll') words.forEach(x=>{ const m=x.plain.match(/^(.*?)([aeiouy]+[^aeiouy]*e?)$/i); if(m) x.html=m[1]+'<i class="u">'+m[2]+'</i>'; });
+  if(state.unit==='word') words.forEach(x=>add(x,'ubox'));
+  if(state.unit==='conn') t.forEach(x=>{ if(CONN.has(x.plain.toLowerCase()) || x.plain===',') add(x,'ubox'); });
+  if(state.unit==='clause') P.forEach((p,i)=>p.forEach(x=>add(x,'cl'+(i%2))));
+  if(state.unit==='meaning') words.forEach(x=>{ if(!STOP.has(x.plain.toLowerCase())) add(x,'udash'); });
+  if(state.unit!=='meaning'){
+    const firsts=P.map(p=>p[0]), lasts=P.map(p=>p[p.length-1]);
+    if(state.pos==='start'||state.pos==='both') (fine?words:firsts).forEach(x=>add(x,'pb'));
+    if(state.pos==='end'||state.pos==='both') (fine?words:lasts).forEach(x=>add(x,'pa'));
+    if(state.pos==='side') P.forEach(p=>p.slice(0,-1).forEach(x=>add(x,'pa gap')));
+    if(state.pos==='across') lasts.slice(0,-1).forEach(x=>add(x,'pa gap'));
+    if(state.pos==='inside') P.forEach(p=>add(p[Math.floor(p.length/2)],'pb'));
+    if(state.pos==='between') t.forEach((x,i)=>{ const nx=t[i+1]; if(isW(x) && nx && (nx.plain===',' || CONN.has(nx.plain.toLowerCase()))) add(x,'pa gap'); });
+  }
+  return t;
+}
+let sig='', gen=0, beat=0;
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const durOf = e => e.classList.contains('br') ? 380 : e.classList.contains('punct') ? (e.textContent===','?240:460) : 190+34*e.textContent.length;
+const strong = e => /hit|ins|snd/.test(e.className);
+function paint(tokens, opClass){
+  const box=$('out'); box.className='sentence '+(opClass||'');
+  const s2=JSON.stringify(tokens.map(t=>[t.k,t.html,t.cls])); if(s2===sig) return; sig=s2;
+  const old=new Map(); box.querySelectorAll('.tok').forEach(e=>old.set(e.dataset.k,{e,r:e.getBoundingClientRect()}));
+  const cr=cv.getBoundingClientRect(), em=(state.op&&epos.op&&!still)?{x:cr.left+epos.op.x,y:cr.top+epos.op.y}:null;
+  const els=tokens.map((t,i)=>{ const o=old.get(t.k), e=o?o.e:document.createElement('span'); e.dataset.k=t.k; e.className='tok '+t.cls; e.style.setProperty('--i',i);
+    if(e.dataset.h!==t.html){ if(o) e.dataset.sw='1'; e.innerHTML=t.html; e.dataset.h=t.html; } return e; });
+  if(!still) old.forEach((o,k)=>{ if(tokens.some(t=>t.k===k) || o.e.classList.contains('br')) return; const g=o.e.cloneNode(true), cs=getComputedStyle(o.e);
+    g.style.cssText=`position:fixed;left:${o.r.left}px;top:${o.r.top}px;margin:0;pointer-events:none;font:${cs.font};color:${cs.color};z-index:5`; document.body.append(g);
+    const dx=em?em.x-o.r.left:0, dy=em?em.y-o.r.top:-24;
+    g.animate([{opacity:1,transform:'none'},{opacity:0,transform:`translate(${dx}px,${dy}px) scale(.2)`}],{duration:700,easing:'cubic-bezier(.5,0,.8,.4)'}).onfinish=()=>g.remove(); });
+  box.replaceChildren(...els);
+  if(!still) els.forEach((e,i)=>{ const r=e.getBoundingClientRect(), o=old.get(e.dataset.k);
+    if(o){ const dx=o.r.left-r.left, dy=o.r.top-r.top; if(dx||dy) e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:650,easing:'cubic-bezier(.2,.8,.2,1)'});
+      if(e.dataset.sw) e.animate([{opacity:0,filter:'blur(6px)'},{opacity:1,filter:'none'}],{duration:500}); }
+    else if(old.size){ const dx=em?em.x-r.left:0, dy=em?em.y-r.top:14;
+      e.animate([{opacity:0,transform:`translate(${dx}px,${dy}px) scale(.2)`},{opacity:1,transform:'none'}],{duration:750,delay:Math.min(i,14)*26,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}); }
+    delete e.dataset.sw; });
+  const live=els.filter(e=>!e.classList.contains('gone'));
+  const bars=live.map(e=>{ const b=document.createElement('span'), p=/punct|br/.test(e.className); b.style.width=(durOf(e)/(p?16:15))+'px'; b.className=p?'p':(strong(e)?'h':''); return b; });
+  $('rhythm').replaceChildren(...bars);
+  const my=++gen; if(still) return;
+  (async()=>{ await sleep(1100); while(my===gen){ for(let i=0;i<live.length&&my===gen;i++){ const e=live[i], p=/punct|br/.test(e.className);
+        if(!p){ e.classList.add('read'); bars[i].classList.add('read'); if(strong(e)) beat=1; }
+        await sleep(durOf(e)); e.classList.remove('read'); bars[i].classList.remove('read'); }
+      await sleep(1000); } })();
+}
+
+/* ---------- page ---------- */
+$('slots').style.cssText='display:flex;flex-direction:column;gap:16px';
+$('slots').addEventListener('click',e=>{const b=e.target.closest('.chip'); if(b) setSlot(b.dataset.slot,b.dataset.id);});
+$('reset').addEventListener('click',()=>{state={op:null,unit:null,pos:null};render();});
+$('recipes').innerHTML = TECH.map(t=>`<tr><td><b>${t.name}</b></td><td>${opt(t.r.op).label}</td><td>${opt(t.r.unit).label}</td><td>${opt(t.r.pos).label}</td><td>${t.fam}</td></tr>`).join('');
+$('tilesHead').textContent = `${TECH.length} techniques you can build`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tech]'); if(!b) return; const t=TECH.find(t=>t.id===b.dataset.tech); if(t) load(t);});
+
+function render(){
+  const match = exact(), possible = TECH.filter(fits), n = filled().length;
+  $('slots').innerHTML = keys.map(k=>`
+    <div class="slot" style="--c:var(--${k})">
+      <div class="slot-head"><h3>${slotName(k)}</h3><span>${slotAsk(k)}</span></div>
+      <div class="chips" role="group" aria-label="${slotName(k)}">
+        ${slotOpts(k).map(o=>`<button class="chip" type="button" id="chip-${k}-${o.id}" data-slot="${k}" data-id="${o.id}" aria-pressed="${state[k]===o.id}">${o.label}</button>`).join('')}
+      </div>
+    </div>`).join('');
+  if(match!==lastMatch){ if(match) burst(FAMRGB[match.fam]); lastMatch=match; }
+  document.documentElement.style.setProperty('--glow', match ? match.col : 'var(--accent)');
+
+  $('status').innerHTML = match ? `${match.name}<small>${match.fam}</small>`
+    : n===0 ? `Nothing added yet<small>All ${TECH.length} techniques are still possible.</small>`
+    : possible.length ? `${possible.length} of ${TECH.length} still possible<small>Add another component to narrow it down.</small>`
+    : `No tagged technique<small>Nothing tagged so far uses this combination.</small>`;
+
+  $('tiles').innerHTML = TECH.map(t=>`<button type="button" class="tile ${t===match?'match':possible.includes(t)&&n?'possible':n?'':'possible'}" style="--fam:${t.col}" data-tech="${t.id}" aria-label="Load ${t.name}"><b>${t.sym}</b><span>${t.name}</span></button>`).join('');
+
+  const base = match ? match.base : possible.length ? possible[0].base : lastBase; lastBase = base;
+  $('base').textContent = plainText(base);
+  if(match){ paint(toks(match.out)); $('note').textContent = match.note; }
+  else { paint(hinted(toks(base)), state.op && !state.unit ? 'op-'+state.op : '');
+    $('note').textContent = n ? keys.filter(k=>state[k]).map(k=>{const o=opt(state[k]); return `${o.label}: ${o.lit}.`;}).join(' ') : 'Choose any component to begin.'; }
+
+  $('why').innerHTML = n ? keys.filter(k=>state[k]).map(k=>{const o=opt(state[k]);return `<li style="--c:var(--${k})"><b>${o.label}</b><span>${o.why}</span></li>`;}).join('')
+                         : '<li style="display:block;color:var(--muted)">Each component you add brings one line of explanation here.</li>';
+  $('sum').textContent = match ? match.sum : ''; $('sum').style.display = match ? '' : 'none';
+  $('also').textContent = match && match.also ? `Usually also ${opt(match.also).label}: the added pieces are often the same word each time.` : '';
+
+  let near = '';
+  if(match){
+    near += TECH.filter(t=>t!==match && distance(t.r,match.r)===1).map(t=>{ const k = keys.find(k=>t.r[k]!==match.r[k]);
+      return `<div class="near-row"><button class="link" type="button" data-tech="${t.id}">${t.name}</button><span class="swap">${opt(match.r[k]).label} → ${opt(t.r[k]).label}</span></div>`; }).join('');
+    near += match.ghosts.map(([g,how])=>`<div class="near-row"><span>${g}</span><span class="swap">${how}</span><span class="hint">not tagged yet</span></div>`).join('');
+    if(!near) near = '<p class="hint">No tagged technique is one change away yet.</p>';
+  } else if(possible.length && n){
+    near = `<p class="hint">Still possible: ${possible.map(t=>`<button class="link" type="button" data-tech="${t.id}">${t.name}</button>`).join(', ')}.</p>`;
+  } else if(n){
+    const scored = TECH.map(t=>({t,d:keys.filter(k=>state[k]&&t.r[k]!==state[k]).length})).sort((a,b)=>a.d-b.d), best = scored.filter(x=>x.d===scored[0].d).slice(0,6);
+    near = `<p class="hint">Closest tagged: ${best.map(x=>`<button class="link" type="button" data-tech="${x.t.id}">${x.t.name}</button>`).join(', ')}.</p>`;
+  } else near = '<p class="hint">Finish a recipe to see which techniques sit one change away.</p>';
+  $('near').innerHTML = near;
+  try{ history.replaceState(null,'', match ? '#'+match.id : location.pathname+location.search); }catch(e){}
+}
+
+/* ---------- live atom ---------- */
+const cv = $('atom'), cx = cv.getContext('2d');
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI*2;
+const SH = [
+  { k:'op',   r:.15,  sp:.42,  rgb:[255,138,102] },
+  { k:'unit', r:.265, sp:-.26, rgb:[106,168,255] },
+  { k:'pos',  r:.385, sp:.17,  rgb:[183,155,255] } ].map(s=>({...s, rot:Math.random()*TAU, a:0, alpha:0, set:null}));
+const DUST = Array.from({length:70},()=>({r:.08+Math.random()*.42, a:Math.random()*TAU, sp:(.03+Math.random()*.1)*(Math.random()<.5?-1:1), z:.4+Math.random()*1.2, tw:Math.random()*TAU}));
+const BLOBS = Array.from({length:12},(_,i)=>({a:i/12*TAU+Math.random(), r:.2+Math.random()*.55, ph:Math.random()*TAU, s:.28+Math.random()*.14}));
+const waves = [], epos = {};
+let nuc = [120,135,160], S = 400, dpr = 1, last = 0, hot = [];
+const rgba = (c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+function burst(rgb){ waves.push({t:performance.now(), rgb}); }
+function size(){ dpr = Math.min(2, devicePixelRatio||1); S = cv.clientWidth || 400; cv.width = cv.height = Math.round(S*dpr); }
+new ResizeObserver(size).observe(cv); size();
+
+function frame(now){
+  const dt = Math.min(.05,(now-last)/1000) || 0; last = now;
+  const m = still ? 0 : 1, c = S/2, t = now/1000, match = exact();
+  cx.setTransform(dpr,0,0,dpr,0,0); cx.clearRect(0,0,S,S);
+  const target = match ? FAMRGB[match.fam] : [120,135,160];
+  nuc = nuc.map((v,i)=>v+(target[i]-v)*(still?1:Math.min(1,dt*4)));
+  for(const d of DUST){ d.a += d.sp*dt*m; cx.fillStyle = rgba([190,205,235], .10+.10*Math.sin(t*1.3+d.tw)); cx.beginPath(); cx.arc(c+Math.cos(d.a)*d.r*S,c+Math.sin(d.a)*d.r*S,d.z,0,TAU); cx.fill(); }
+  for(let i=waves.length-1;i>=0;i--){ const p=(now-waves[i].t)/900; if(p>=1||still){waves.splice(i,1);continue;}
+    cx.strokeStyle = rgba(waves[i].rgb,(1-p)*.7); cx.lineWidth = 3*(1-p)+.5; cx.beginPath(); cx.arc(c,c,(.1+p*.4)*S,0,TAU); cx.stroke(); }
+  hot = [];
+  const small = Math.max(9.5,S*.021), big = Math.max(12,S*.028);
+  for(const sh of SH){
+    const opts = slotOpts(sh.k), N = opts.length, step = TAU/N, sel = opts.findIndex(o=>o.id===state[sh.k]), R = sh.r*S;
+    sh.rot += sh.sp*dt*m;
+    if(sel>=0){ sh.label = opts[sel].label; const tg = sel*step; if(sh.alpha<.05||still||sh.set!==opts) sh.a = tg; else { const d=((tg-sh.a+Math.PI)%TAU+TAU)%TAU-Math.PI; sh.a += d*Math.min(1,dt*4.5); } }
+    sh.set = opts;
+    sh.alpha += ((sel>=0?1:0)-sh.alpha)*(still?1:Math.min(1,dt*6));
+    cx.strokeStyle = rgba(sh.rgb,.16+.34*sh.alpha); cx.lineWidth = 1+sh.alpha*.8; cx.beginPath(); cx.arc(c,c,R,0,TAU); cx.stroke();
+    cx.textAlign='center'; cx.textBaseline='middle';
+    opts.forEach((o,i)=>{ const ang=sh.rot+i*step, x=c+Math.cos(ang)*R, y=c+Math.sin(ang)*R, on=i===sel;
+      hot.push({x,y,k:sh.k,id:o.id});
+      cx.fillStyle = rgba(sh.rgb, on?0:.42); cx.beginPath(); cx.arc(x,y,3.4*(1+.15*Math.sin(t*2+i+sh.r*20)),0,TAU); cx.fill();
+      if(!on || sh.alpha<.6){ const lx=c+Math.cos(ang)*(R+S*.03), ly=c+Math.sin(ang)*(R+S*.03);
+        const cand={...state,[sh.k]:o.id}, nb=!on && keys.every(k=>cand[k]) ? TECH.find(tt=>keys.every(k=>tt.r[k]===cand[k])) : null;
+        cx.font = `700 ${small}px "Atkinson Hyperlegible",Verdana,sans-serif`;
+        cx.fillStyle = rgba([200,210,230], (nb?.85:.4)*(on?1-sh.alpha:1)); cx.fillText(o.label, lx, ly);
+        if(nb){ const f=FAMRGB[nb.fam], w=cx.measureText(nb.sym).width+12, h=S*.034, by=ly+S*.03; cx.fillStyle=rgba([10,14,23],.88); cx.strokeStyle=rgba(f,.9); cx.lineWidth=1.3;
+          cx.beginPath(); cx.roundRect(lx-w/2,by-h/2,w,h,4); cx.fill(); cx.stroke(); cx.fillStyle=rgba(f,1); cx.fillText(nb.sym,lx,by+1);
+          if(sh.alpha>.5){ const a1=sh.rot+sh.a; cx.strokeStyle=rgba(f,.45); cx.setLineDash([3,4]); cx.beginPath(); cx.arc(c,c,R,Math.min(ang,a1),Math.max(ang,a1)); cx.stroke(); cx.setLineDash([]); } } } });
+    epos[sh.k] = {x:c+Math.cos(sh.rot+sh.a)*R, y:c+Math.sin(sh.rot+sh.a)*R};
+    if(sh.alpha>.02){ const ang = sh.rot+sh.a, dir = Math.sign(sh.sp);
+      for(let j=26;j>=1;j--){ const aj=ang-dir*j*.028*m; cx.fillStyle = rgba(sh.rgb, sh.alpha*(1-j/27)*.3); cx.beginPath(); cx.arc(c+Math.cos(aj)*R,c+Math.sin(aj)*R,7*(1-j/34),0,TAU); cx.fill(); }
+      const x=c+Math.cos(ang)*R, y=c+Math.sin(ang)*R;
+      if(match){ cx.strokeStyle = rgba(nuc,.16+.08*Math.sin(t*4+sh.r*9)); cx.lineWidth=1; cx.beginPath(); cx.moveTo(x,y); cx.lineTo(c,c); cx.stroke(); }
+      cx.shadowColor = rgba(sh.rgb,1); cx.shadowBlur = 22; cx.fillStyle = rgba(sh.rgb,sh.alpha);
+      cx.beginPath(); cx.arc(x,y,7.5+Math.sin(t*3+sh.r*30),0,TAU); cx.fill(); cx.shadowBlur = 0;
+      cx.fillStyle = rgba([255,255,255],sh.alpha*.9); cx.beginPath(); cx.arc(x,y,2.6,0,TAU); cx.fill();
+      cx.font = `700 ${big}px "Atkinson Hyperlegible",Verdana,sans-serif`;
+      const hw=cx.measureText(sh.label||'').width/2+4; cx.fillStyle = rgba([238,242,249],sh.alpha);
+      cx.fillText(sh.label||'', Math.max(hw,Math.min(S-hw,c+Math.cos(ang)*(R+S*.04))), c+Math.sin(ang)*(R+S*.04)+(Math.sin(ang)>=0?S*.012:-S*.012)); }
+  }
+  beat *= Math.pow(.02,dt);
+  const NR = S*.088*(1+.1*beat), g = cx.createRadialGradient(c,c,0,c,c,NR*2.4);
+  g.addColorStop(0,rgba(nuc,(match?.5:.22)+.35*beat)); g.addColorStop(1,rgba(nuc,0)); cx.fillStyle=g; cx.beginPath(); cx.arc(c,c,NR*2.4,0,TAU); cx.fill();
+  for(const b of BLOBS){ const wob = 1+.12*Math.sin(t*1.7+b.ph), a = b.a+t*.25*m;
+    cx.fillStyle = rgba(nuc,match?.55:.3); cx.beginPath(); cx.arc(c+Math.cos(a)*b.r*NR*wob,c+Math.sin(a)*b.r*NR*wob,b.s*NR,0,TAU); cx.fill(); }
+  cx.fillStyle = rgba([10,14,23],.6); cx.beginPath(); cx.arc(c,c,NR*.86,0,TAU); cx.fill(); cx.strokeStyle = rgba(nuc,.9); cx.lineWidth = 2; cx.stroke();
+  const n = filled().length, sym = match ? match.sym : (n ? String(TECH.filter(fits).length) : '?');
+  cx.fillStyle = '#eef2f9'; cx.font = `700 ${NR*(match?(sym.length>2?.58:.72):.8)}px "Bricolage Grotesque","Trebuchet MS",sans-serif`; cx.fillText(sym, c, c-(n&&!match?NR*.1:0));
+  if(n&&!match){ cx.font = `700 ${Math.max(9,NR*.2)}px "Atkinson Hyperlegible",Verdana,sans-serif`; cx.fillStyle = rgba([238,242,249],.85); cx.fillText('possible', c, c+NR*.46); }
+  requestAnimationFrame(frame);
+}
+cv.addEventListener('click',e=>{ const b=cv.getBoundingClientRect(), x=e.clientX-b.left, y=e.clientY-b.top;
+  let best=null, bd=30; for(const h of hot){ const d=Math.hypot(h.x-x,h.y-y); if(d<bd){bd=d;best=h;} } if(best) setSlot(best.k,best.id); });
+requestAnimationFrame(frame);
+
+function fromHash(){ const t = TECH.find(t=>t.id===location.hash.slice(1)); if(t){ load(t); return true; } return false; }
+addEventListener('hashchange',fromHash);
+function start(d){ if(fromHash()) return; if(d && d.op!==undefined) state={op:d.op||null,unit:d.unit||null,pos:d.pos||null}; else state={...TECH.find(t=>t.id==='anaphora').r}; render(); }
+window.claude?.hot?.snapshot?.(()=>state);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

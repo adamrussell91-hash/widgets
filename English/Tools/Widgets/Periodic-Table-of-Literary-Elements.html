@@ -430,6 +430,7 @@ mark.hl{border-radius:4px;padding:1px 4px;color:#1b1c22;font-weight:600}
     <button data-view="links"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="9" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8 7l8 1M8.5 16l8-6"/></svg>Connections</button>
   </div>
   <div class="actions">
+    <a class="btn" href="Technique-Builder.html" title="Build techniques from their components" style="text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4.2"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(120 12 12)"/></svg><span class="lbl">Builder</span></a>
     <button class="btn" id="randomBtn" title="Surface a random technique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="16" cy="16" r="1.2" fill="currentColor"/><circle cx="16" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="16" r="1.2" fill="currentColor"/></svg><span class="lbl">Surprise</span></button>
     <button class="btn primary" id="toolsBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12l1-9z"/></svg><span class="lbl">Learning Tools</span></button>
   </div>
@@ -591,6 +592,9 @@ mark.hl{border-radius:4px;padding:1px 4px;color:#1b1c22;font-weight:600}
    DATA: families are ordered by level of language, from sound up to whole text.
    The final family (strip:true) holds entries that are not techniques: tone words, forms, concepts and analytic terms.
    ====================================================================== */
+/* Techniques with a recipe in Technique-Builder.html */
+const BUILDABLE=new Set(["alliteration","assonance","consonance","spoonerism","end-rhyme","internal-rhyme","anaphora","epistrophe","symploce","epizeuxis","anadiplosis","refrain","parallelism","chiasmus","antimetabole","anastrophe","periodic-sentence","asyndeton","polysyndeton","parataxis","hypotaxis","ellipsis-grammatical","pleonasm","tautology","accumulation","parenthesis","apposition","metaphor","simile","metonymy","synecdoche","hyperbole","understatement","verbal-irony","antithesis","personification","auxesis","anticlimax"]);
+const slugId=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 const FAMILY_ORDER = ["Sound & Verse","Word Choice","Sentence & Syntax","Imagery & Figurative Meaning","Argument & Address","Narrative & Voice","Drama & Stage","Intertextual & Meta","Not Techniques"];
 const FAMILY_KEY = {"Sound & Verse":"Sound & Verse","Word Choice":"Word Choice","Sentence & Syntax":"Sentence & Syntax","Imagery & Figurative Meaning":"Imagery & Figurative Meaning","Argument & Address":"Argument & Address","Narrative & Voice":"Narrative & Voice","Drama & Stage":"Drama & Stage","Intertextual & Meta":"Intertextual & Meta","Not Techniques":"Not Techniques"};
 const FAMILY_COLORS = {"Sound & Verse":"#36d39a","Word Choice":"#ff7d5a","Sentence & Syntax":"#f7b733","Imagery & Figurative Meaning":"#a98bff","Argument & Address":"#f472b6","Narrative & Voice":"#5b9bff","Drama & Stage":"#8fd14f","Intertextual & Meta":"#28d2e8","Not Techniques":"#8a93a6"};
@@ -2826,6 +2830,7 @@ function openDetail(el){
     <button class="d-act" data-tool="bond">⬡ Bond</button>
     <button class="d-act" data-tool="prompts">✎ Write</button>
     <button class="d-act" data-tool="revise">↻ Transmute</button>
+    ${BUILDABLE.has(slugId(el.name))?'<a class="d-act" style="grid-column:1/-1;text-decoration:none" href="Technique-Builder.html#'+slugId(el.name)+'">⚛ Build it from components</a>':''}
   </div>`;
   document.getElementById('dBody').innerHTML=body;
   detail.classList.add('open');
