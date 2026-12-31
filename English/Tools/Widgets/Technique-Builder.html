@@ -148,10 +148,21 @@ th{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--mu
 .ctx{font:inherit;color:var(--muted);background:transparent;border:0;padding:10px 12px;text-align:left;cursor:pointer;font-size:.9rem;transition:color .3s}
 .ctx b{display:block;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
 .ctx.on{color:var(--ink)}
-.lens{position:absolute;top:0;bottom:0;width:50%;border:2px solid var(--glow);border-radius:12px;box-shadow:0 0 22px color-mix(in srgb,var(--glow) 60%,transparent),inset 0 0 30px color-mix(in srgb,var(--glow) 22%,transparent);pointer-events:none;transition:left .12s linear}
-#ctxRange{width:min(100%,520px);accent-color:var(--glow)}
+.sentence-card{position:relative}
+.lens{position:absolute;z-index:3;border:2px solid rgba(255,150,170,.95);border-radius:18px;cursor:grab;touch-action:none;
+  background:linear-gradient(120deg,rgba(255,80,120,.30),rgba(190,80,255,.22) 60%,rgba(255,120,90,.26));
+  -webkit-backdrop-filter:saturate(1.8) hue-rotate(-30deg) brightness(1.15);backdrop-filter:saturate(1.8) hue-rotate(-30deg) brightness(1.15);
+  box-shadow:0 0 28px rgba(255,90,130,.55),inset 0 0 26px rgba(255,255,255,.12)}
+.lens::before{content:"";position:absolute;left:8%;right:45%;top:6px;height:30%;border-radius:12px;background:linear-gradient(rgba(255,255,255,.28),transparent);pointer-events:none}
+.lens.grab{cursor:grabbing;box-shadow:0 0 40px rgba(255,90,130,.8),inset 0 0 26px rgba(255,255,255,.18)}
+.lens-tab{position:absolute;left:50%;top:-24px;transform:translateX(-50%);white-space:nowrap;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1a0d14;background:rgba(255,150,170,.95);border-radius:8px 8px 0 0;padding:2px 10px}
+.tok.lensed{color:#ffd3dc}
+.tok.hit.lensed{color:#ff6e6e;font-style:italic;transform:skewX(-10deg) scale(1.06);box-shadow:inset 0 -2px 0 #ff6e6e,0 0 18px rgba(255,110,110,.6);background:rgba(255,110,110,.2)}
+.tok.hit.lensed::after{content:"means furious";position:absolute;left:50%;top:100%;transform:translateX(-50%) skewX(10deg);font:700 .42em var(--font-body);white-space:nowrap;color:#ff9c9c;font-style:normal}
+.scene .ctxs{margin-top:14px}
+#ctxRange{width:min(100%,520px);accent-color:#ff6e8a}
 .meant{font-weight:700}
-.sentence.ironic .tok.hit{color:var(--omit);font-style:italic;transform:skewX(-10deg);box-shadow:inset 0 -2px 0 var(--omit);background:color-mix(in srgb,var(--omit) 18%,transparent)}
+
 .tile{width:92px;hyphens:auto}
 .tile span{overflow-wrap:normal}
 .tile b{font-size:1.1rem}
@@ -359,7 +370,8 @@ document.addEventListener('click',e=>{ if(e.target.closest('#flipBtn')){ state.f
 document.addEventListener('input',e=>{ if(e.target.id==='ctxRange'){ state.ctx=+e.target.value; render(); } });
 
 /* ---------- scenes: one picture borrowed from chemistry for a single technique ---------- */
-let sceneKey='', sceneGen=0;
+let sceneKey='', sceneGen=0, ironicNow=false;
+addEventListener('resize',()=>{ if(sceneKey.startsWith('filter')) render(); });
 function scene(m){
   const el=$('scene'), kind=(m&&m.scene)||'', key=kind+(kind==='bond'?'':(m?m.id:''));
   if(key!==sceneKey){ sceneKey=key; const g=++sceneGen; el.innerHTML='';
@@ -369,10 +381,21 @@ function scene(m){
       else (async()=>{ while(g===sceneGen){ for(let i=1;i<=items.length&&g===sceneGen;i++){ $('chain').innerHTML=items.slice(0,i).map((w,j)=>bead(w,j===i-1)).join('')+`<span class="n">n = ${i}</span>`; await sleep(i<3?260:850); } await sleep(1600); } })(); }
     if(kind==='bond'){ const mol=(id,cls,conn,label,sub)=>`<button type="button" class="mol" ${id?`data-tech="${id}"`:'disabled'} data-mol="${id||'and'}"><span class="row"><span class="at">the snow fell</span><span class="bd ${cls}"><i></i><em>${conn}</em></span><span class="at${cls==='lean'?' main':''}">we stopped</span></span><b>${label}</b><small>${sub}</small></button>`;
       el.innerHTML='<div class="mols">'+mol('parataxis','none','','No bond','Parataxis')+mol('','eq','and','Equal bond','Plain joining')+mol('hypotaxis','lean','because','Leaning bond','Hypotaxis')+'</div><p class="hint"><button class="link" type="button" id="flipBtn">Turn the molecule round</button></p><p class="hint">Bond polarity: a connective is a bond between two clauses. "And" shares equally. "Because" leans, and the clause it leans towards is in charge.</p>'; }
-    if(kind==='filter'){ el.innerHTML='<div class="ctxs"><button type="button" class="ctx" data-ctx="0"><b>Context A</b>The sailors were the king\'s own crew.</button><button type="button" class="ctx" data-ctx="100"><b>Context B</b>The sailors were fighting for his enemy.</button><span class="lens" id="lens"></span></div><input type="range" id="ctxRange" min="0" max="100" value="0" aria-label="Slide the context filter"><p class="meant" id="meant"></p><p class="hint">Mirror-image molecules pass every ordinary test alike. Only polarised light tells them apart. Here the context is the light.</p>'; }
+    if(kind==='filter'){ el.innerHTML='<div class="ctxs"><button type="button" class="ctx" data-ctx="0"><b>Context A</b>The sailors were the king\'s own crew.</button><button type="button" class="ctx" data-ctx="100"><b>Context B</b>The sailors were fighting for his enemy.</button></div><div class="lens" id="lens"><span class="lens-tab">Context B lens</span></div><input type="range" id="ctxRange" min="0" max="100" value="0" aria-label="Slide the context filter"><p class="meant" id="meant"></p><p class="hint">Drag the lens across the sentence. Mirror-image molecules pass every ordinary test alike, and only polarised light tells them apart. Here the context is the light.</p>';
+      const lens=$('lens'); let drag=null;
+      lens.addEventListener('pointerdown',e=>{ drag={x:e.clientX,c:state.ctx}; lens.setPointerCapture(e.pointerId); lens.classList.add('grab'); });
+      lens.addEventListener('pointermove',e=>{ if(!drag||!lens._span) return; state.ctx=Math.max(0,Math.min(100,drag.c+(e.clientX-drag.x)/lens._span*100)); render(); });
+      const end=()=>{ drag=null; lens.classList.remove('grab'); }; lens.addEventListener('pointerup',end); lens.addEventListener('pointercancel',end); }
   }
   if(kind==='bond'){ el.querySelectorAll('.mol').forEach(b=>{ b.classList.toggle('on',b.dataset.mol===m.id); b.classList.toggle('turned',b.dataset.mol==='hypotaxis'&&!state.flip); }); $('flipBtn').parentNode.style.display = m.id==='hypotaxis' ? '' : 'none'; }
-  if(kind==='filter'){ const iron=state.ctx>=50; $('lens').style.left=(state.ctx/2)+'%'; if(+$('ctxRange').value!==state.ctx) $('ctxRange').value=state.ctx;
+  ironicNow = false;
+  if(kind==='filter'){ // the lens rides over the sentence; words under the glass are read in Context B
+    const out=$('out'), card=out.parentNode, lens=$('lens'), cr=card.getBoundingClientRect(), tk=[...out.querySelectorAll('.tok')].map(e=>({e,r:e.getBoundingClientRect()}));
+    const minL=Math.min(...tk.map(t=>t.r.left))-cr.left, maxR=Math.max(...tk.map(t=>t.r.right))-cr.left, w=Math.max(130,(maxR-minL)*.34);
+    const x0=Math.max(0,minL-w-10), x1=maxR-w+10, x=x0+(x1-x0)*state.ctx/100; lens._span=x1-x0;
+    lens.style.cssText=`left:${x}px;top:${out.offsetTop-8}px;width:${w}px;height:${out.offsetHeight+16}px`;
+    tk.forEach(t=>{ const c=(t.r.left+t.r.right)/2-cr.left, on=c>x && c<x+w; t.e.classList.toggle('lensed',on); if(on && t.e.classList.contains('hit')) ironicNow=true; });
+    const iron=ironicNow; if(Math.round(+$('ctxRange').value)!==Math.round(state.ctx)) $('ctxRange').value=state.ctx;
     el.querySelectorAll('.ctx').forEach(b=>b.classList.toggle('on',(b.dataset.ctx==='100')===iron));
     $('meant').textContent = iron ? 'Meant: the king was furious. Same words, opposite meaning. This is verbal irony.' : 'Meant: the king was pleased. Here the sentence is sincere.'; }
 }
@@ -402,7 +425,7 @@ function render(){
 
   const base = match ? match.base : possible.length ? possible[0].base : lastBase; lastBase = base;
   $('base').textContent = plainText(base);
-  if(match){ paint(toks(match.flip && state.flip ? match.flip : match.out), match.scene==='filter' && state.ctx>=50 ? 'ironic' : ''); $('note').textContent = match.note; }
+  if(match){ paint(toks(match.flip && state.flip ? match.flip : match.out), ''); $('note').textContent = match.note; }
   else { paint(hinted(toks(base)), state.op && !state.unit ? 'op-'+state.op : '');
     $('note').textContent = n ? keys.filter(k=>state[k]).map(k=>{const o=opt(state[k]); return `${o.label}: ${o.lit}.`;}).join(' ') : 'Choose any component to begin.'; }
 
@@ -452,7 +475,8 @@ function frame(now){
   const dt = Math.min(.05,(now-last)/1000) || 0; last = now;
   const m = still ? 0 : 1, c = S/2, t = now/1000, match = shown(), core = match && (match.parent||match);
   cx.setTransform(dpr,0,0,dpr,0,0); cx.clearRect(0,0,S,S);
-  const target = match ? FAMRGB[match.fam] : [120,135,160];
+  const target = ironicNow ? [255,110,110] : match ? FAMRGB[match.fam] : [120,135,160];
+  if(ironicNow!==frame.iron){ frame.iron=ironicNow; burst(target); }
   nuc = nuc.map((v,i)=>v+(target[i]-v)*(still?1:Math.min(1,dt*4)));
   for(const d of DUST){ d.a += d.sp*dt*m; cx.fillStyle = rgba([190,205,235], .10+.10*Math.sin(t*1.3+d.tw)); cx.beginPath(); cx.arc(c+Math.cos(d.a)*d.r*S,c+Math.sin(d.a)*d.r*S,d.z,0,TAU); cx.fill(); }
   for(let i=waves.length-1;i>=0;i--){ const p=(now-waves[i].t)/900; if(p>=1||still){waves.splice(i,1);continue;}
